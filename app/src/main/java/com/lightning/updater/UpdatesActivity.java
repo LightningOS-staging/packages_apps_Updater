@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
  */
 package com.lightning.updater;
 
@@ -19,8 +22,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -34,18 +35,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.SystemProperties;
-import android.text.format.Formatter;
 import android.util.Log;
-import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -53,34 +47,26 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.Toolbar;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.json.JSONException;
 import com.lightning.updater.controller.UpdaterController;
 import com.lightning.updater.controller.UpdaterService;
 import com.lightning.updater.download.DownloadClient;
-import com.lightning.updater.misc.BuildInfo;
 import com.lightning.updater.misc.BuildInfoUtils;
 import com.lightning.updater.misc.Constants;
 import com.lightning.updater.misc.StringGenerator;
 import com.lightning.updater.misc.Utils;
 import com.lightning.updater.model.Update;
 import com.lightning.updater.model.UpdateInfo;
-import com.lightning.updater.model.UpdateStatus;
 
 import java.io.File;
 import java.io.IOException;
@@ -91,12 +77,17 @@ import java.util.UUID;
 public class UpdatesActivity extends UpdatesListActivity implements UpdateImporter.Callbacks {
 
     private static final String TAG = "UpdatesActivity";
+    private static final String STATE_PAGE = "page";
     private UpdaterService mUpdaterService;
     private BroadcastReceiver mBroadcastReceiver;
 
     private UpdatesListAdapter mAdapter;
 
     private boolean mIsTV;
+
+    private UpdaterScreen mScreen;
+    private DownloadClient mListClient;
+    private boolean mImporting;
 
     private UpdateInfo mToBeExported = null;
 
@@ -118,22 +109,33 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_updates);
 
         mUpdateImporter = new UpdateImporter(this, this);
 
         UiModeManager uiModeManager = getSystemService(UiModeManager.class);
         mIsTV = uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-
-        RecyclerView recyclerView = findViewById(R.id.recycler_view);
         mAdapter = new UpdatesListAdapter(this);
-        recyclerView.setAdapter(mAdapter);
-        RecyclerView.LayoutManager layoutManager = new LinearLayoutManager(this);
-        recyclerView.setLayoutManager(layoutManager);
-        recyclerView.setNestedScrollingEnabled(false);
-        RecyclerView.ItemAnimator animator = recyclerView.getItemAnimator();
-        if (animator instanceof SimpleItemAnimator) {
-            ((SimpleItemAnimator) animator).setSupportsChangeAnimations(false);
+
+        if (mIsTV) {
+            setContentView(R.layout.activity_updates);
+            RecyclerView recyclerView = findViewById(R.id.recycler_view);
+            recyclerView.setAdapter(mAdapter);
+            RecyclerView.LayoutManager layoutManager = new LinearLayoutManager(this);
+            recyclerView.setLayoutManager(layoutManager);
+            recyclerView.setNestedScrollingEnabled(false);
+            RecyclerView.ItemAnimator animator = recyclerView.getItemAnimator();
+            if (animator instanceof SimpleItemAnimator) {
+                ((SimpleItemAnimator) animator).setSupportsChangeAnimations(false);
+            }
+        } else {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+            mScreen = new UpdaterScreen(this, mAdapter);
+            setContentView(mScreen.getView());
+            if (savedInstanceState != null) {
+                mScreen.open(UpdaterScreen.Page.valueOf(savedInstanceState.getString(STATE_PAGE,
+                        UpdaterScreen.Page.MAIN.name())));
+            }
         }
 
         mBroadcastReceiver = new BroadcastReceiver() {
@@ -147,11 +149,12 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
                 } else if (UpdaterController.ACTION_DOWNLOAD_PROGRESS.equals(intent.getAction())) {
                     if (update != null) {
                         mAdapter.notifyItemChanged(downloadId);
-                        updateStatusProgress(update);
+                        showProgress(update);
                     }
                 } else if (UpdaterController.ACTION_INSTALL_PROGRESS.equals(intent.getAction())) {
                     if (update != null) {
                         mAdapter.notifyItemChanged(downloadId);
+                        showProgress(update);
                     }
                 } else if (UpdaterController.ACTION_UPDATE_REMOVED.equals(intent.getAction())) {
                     mAdapter.removeItem(downloadId);
@@ -162,44 +165,21 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
             }
         };
 
-        if (!mIsTV) {
-            Toolbar toolbar = findViewById(R.id.toolbar);
-            setSupportActionBar(toolbar);
-            ActionBar actionBar = getSupportActionBar();
-            if (actionBar != null) {
-                actionBar.setDisplayShowTitleEnabled(false);
-                actionBar.setDisplayHomeAsUpEnabled(true);
-            }
-        } else {
+        if (mIsTV) {
             findViewById(R.id.refresh).setOnClickListener(v -> downloadUpdatesList(true));
             findViewById(R.id.preferences).setOnClickListener(v -> showPreferencesDialog());
             TextView headerTitle = findViewById(R.id.header_title);
             headerTitle.setText(getString(R.string.header_title_text,
                     BuildInfoUtils.getBuildVersion()));
+            updateLastCheckedString();
         }
+    }
 
-        updateLastCheckedString();
-        bindBuildInfo();
-
-        MaterialButton btnCheck = findViewById(R.id.btn_check);
-        if (btnCheck != null) {
-            btnCheck.setOnClickListener(view -> {
-                btnCheck.performHapticFeedback(
-                        HapticFeedbackConstants.VIRTUAL_KEY,
-                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                );
-                downloadUpdatesList(true);
-            });
-        }
-        MaterialButton btnLocalInstall = findViewById(R.id.btn_local_install);
-        if (btnLocalInstall != null) {
-            btnLocalInstall.setOnClickListener(view -> {
-                btnLocalInstall.performHapticFeedback(
-                        HapticFeedbackConstants.VIRTUAL_KEY,
-                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                );
-                mUpdateImporter.openImportPicker();
-            });
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (mScreen != null) {
+            outState.putString(STATE_PAGE, mScreen.getPage().name());
         }
     }
 
@@ -225,6 +205,7 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
             importDialog = null;
             mUpdateImporter.stopImport();
         }
+        stopImport();
 
         super.onPause();
     }
@@ -239,33 +220,6 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
     }
 
     @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_toolbar, menu);
-        return super.onCreateOptionsMenu(menu);
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int itemId = item.getItemId();
-        if (itemId == R.id.menu_preferences) {
-            showPreferencesDialog();
-            return true;
-        } else if (itemId == R.id.menu_show_changelog) {
-            Intent openUrl = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse(Utils.getChangelogURL(this)));
-            startActivity(openUrl);
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
-    @Override
-    public boolean onSupportNavigateUp() {
-        onBackPressed();
-        return true;
-    }
-
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         if (!mUpdateImporter.onResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data);
@@ -274,6 +228,12 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
 
     @Override
     public void onImportStarted() {
+        if (!mIsTV) {
+            mImporting = true;
+            mScreen.showImporting(this::stopImport);
+            return;
+        }
+
         if (importDialog != null && importDialog.isShowing()) {
             importDialog.dismiss();
         }
@@ -289,6 +249,14 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
 
     @Override
     public void onImportCompleted(Update update) {
+        if (!mIsTV) {
+            if (mImporting) {
+                mImporting = false;
+                mScreen.onImported(update);
+            }
+            return;
+        }
+
         if (importDialog != null) {
             importDialog.dismiss();
             importDialog = null;
@@ -322,6 +290,33 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
                 .show();
     }
 
+    private void stopImport() {
+        if (mImporting) {
+            mImporting = false;
+            mUpdateImporter.stopImport();
+            mScreen.closeSheet();
+        }
+    }
+
+    void pickLocalUpdate() {
+        mUpdateImporter.openImportPicker();
+    }
+
+    void checkForUpdates() {
+        if (mUpdaterService != null) {
+            downloadUpdatesList(true);
+        }
+    }
+
+    void stopCheck() {
+        DownloadClient client = mListClient;
+        mListClient = null;
+        if (client != null) {
+            client.cancel();
+        }
+        refreshAnimationStop();
+    }
+
     private final ServiceConnection mConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName className,
@@ -329,12 +324,18 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
             UpdaterService.LocalBinder binder = (UpdaterService.LocalBinder) service;
             mUpdaterService = binder.getService();
             mAdapter.setUpdaterController(mUpdaterService.getUpdaterController());
+            if (!mIsTV) {
+                mScreen.setController(mUpdaterService.getUpdaterController());
+            }
             getUpdatesList();
         }
 
         @Override
         public void onServiceDisconnected(ComponentName componentName) {
             mAdapter.setUpdaterController(null);
+            if (!mIsTV) {
+                mScreen.setController(null);
+            }
             mUpdaterService = null;
             mAdapter.notifyDataSetChanged();
         }
@@ -354,7 +355,7 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
         }
         controller.setUpdatesAvailableOnline(updatesOnline, true);
 
-        if (manualRefresh) {
+        if (manualRefresh && mIsTV) {
             showSnackbar(
                     newUpdates ? R.string.snack_updates_found : R.string.snack_no_updates_found,
                     Snackbar.LENGTH_SHORT);
@@ -409,16 +410,25 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
     }
 
     private void downloadUpdatesList(final boolean manualRefresh) {
+        if (mListClient != null) {
+            return;
+        }
         final File jsonFile = Utils.getCachedUpdateList(this);
         final File jsonFileTmp = new File(jsonFile.getAbsolutePath() + UUID.randomUUID());
         String url = Utils.getServerURL(this);
         Log.d(TAG, "Checking " + url);
 
+        final DownloadClient[] request = new DownloadClient[1];
         DownloadClient.DownloadCallback callback = new DownloadClient.DownloadCallback() {
             @Override
             public void onFailure(final boolean cancelled) {
                 Log.e(TAG, "Could not download updates list");
+                jsonFileTmp.delete();
                 runOnUiThread(() -> {
+                    if (mListClient != request[0]) {
+                        return;
+                    }
+                    mListClient = null;
                     if (!cancelled) {
                         showSnackbar(R.string.snack_updates_check_failed, Snackbar.LENGTH_LONG);
                     }
@@ -433,8 +443,15 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
             @Override
             public void onSuccess() {
                 runOnUiThread(() -> {
+                    if (mListClient != request[0]) {
+                        jsonFileTmp.delete();
+                        return;
+                    }
+                    mListClient = null;
                     Log.d(TAG, "List downloaded");
-                    processNewJson(jsonFile, jsonFileTmp, manualRefresh);
+                    if (mUpdaterService != null) {
+                        processNewJson(jsonFile, jsonFileTmp, manualRefresh);
+                    }
                     refreshAnimationStop();
                 });
             }
@@ -453,55 +470,44 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
             return;
         }
 
+        request[0] = downloadClient;
+        mListClient = downloadClient;
         refreshAnimationStart();
         downloadClient.start();
     }
 
     private void updateLastCheckedString() {
+        if (!mIsTV) {
+            return;
+        }
+
         final SharedPreferences preferences =
                 PreferenceManager.getDefaultSharedPreferences(this);
         long lastCheckMillis = preferences.getLong(Constants.PREF_LAST_UPDATE_CHECK, 0);
 
-        if (mIsTV) {
-            long lastCheck = lastCheckMillis / 1000;
-            String lastCheckString = getString(R.string.header_last_updates_check,
-                    StringGenerator.getDateLocalized(this, DateFormat.LONG, lastCheck),
-                    StringGenerator.getTimeLocalized(this, lastCheck));
-            TextView headerLastCheck = findViewById(R.id.header_last_check);
-            headerLastCheck.setText(lastCheckString);
+        long lastCheck = lastCheckMillis / 1000;
+        String lastCheckString = getString(R.string.header_last_updates_check,
+                StringGenerator.getDateLocalized(this, DateFormat.LONG, lastCheck),
+                StringGenerator.getTimeLocalized(this, lastCheck));
+        TextView headerLastCheck = findViewById(R.id.header_last_check);
+        headerLastCheck.setText(lastCheckString);
 
-            TextView headerBuildVersion = findViewById(R.id.header_build_version);
-            headerBuildVersion.setText(
-                    getString(R.string.header_android_version, Build.VERSION.RELEASE));
+        TextView headerBuildVersion = findViewById(R.id.header_build_version);
+        headerBuildVersion.setText(
+                getString(R.string.header_android_version, Build.VERSION.RELEASE));
 
-            TextView headerBuildDate = findViewById(R.id.header_build_date);
-            headerBuildDate.setText(getString(R.string.current_build_date,
-                    StringGenerator.getDateLocalizedUTC(this,
-                            DateFormat.LONG, BuildInfoUtils.getBuildDateTimestamp())));
+        TextView headerBuildDate = findViewById(R.id.header_build_date);
+        headerBuildDate.setText(getString(R.string.current_build_date,
+                StringGenerator.getDateLocalizedUTC(this,
+                        DateFormat.LONG, BuildInfoUtils.getBuildDateTimestamp())));
 
-            TextView headerBuildType = findViewById(R.id.header_build_type);
-            String buildType = Utils.getBuildType();
-            headerBuildType.setText(buildType == null || buildType.isEmpty()
-                    ? getString(R.string.build_type_unknown)
-                    : getString(R.string.current_build_type, buildType));
-        } else {
-            TextView lastChecked = findViewById(R.id.last_checked);
-            if (lastChecked != null) {
-                if (lastCheckMillis <= 0) {
-                    // No check has ever happened: never show the Unix epoch
-                    lastChecked.setText(R.string.updater_last_checked_never);
-                } else {
-                    long lastCheck = lastCheckMillis / 1000;
-                    String when = StringGenerator.getDateLocalized(this,
-                            DateFormat.LONG, lastCheck)
-                            + " " + StringGenerator.getTimeLocalized(this, lastCheck);
-                    lastChecked.setText(getString(R.string.updater_last_checked_with_time, when));
-                }
-            }
-        }
+        TextView headerBuildType = findViewById(R.id.header_build_type);
+        String buildType = Utils.getBuildType();
+        headerBuildType.setText(buildType == null || buildType.isEmpty()
+                ? getString(R.string.build_type_unknown)
+                : getString(R.string.current_build_type, buildType));
 
         // Hide the support section when there is no OTA info at all
-        String buildType = Utils.getBuildType();
         View supportLayout = findViewById(R.id.support_icons);
         if (supportLayout != null) {
             supportLayout.setVisibility(
@@ -548,174 +554,26 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
         }
     }
 
-    private void bindBuildInfo() {
-        if (mIsTV) {
-            return;
-        }
-        String buildId = BuildInfoUtils.getBuildVersion();
-        BuildInfo info = BuildInfo.fromSystem();
-        TextView romName = findViewById(R.id.rom_name);
-        TextView romVersion = findViewById(R.id.rom_version);
-        ChipGroup chips = findViewById(R.id.hero_chips);
-        LinearLayout rows = findViewById(R.id.details_rows);
-        TextView buildIdValue = findViewById(R.id.build_id_value);
-        if (romName == null || romVersion == null || chips == null || rows == null
-                || buildIdValue == null) {
-            return;
-        }
-
-        chips.removeAllViews();
-        rows.removeAllViews();
-        buildIdValue.setText(buildId);
-
-        romName.setText(info.rom);
-        if (!info.version.isEmpty() && !info.codename.isEmpty()) {
-            romVersion.setText(getString(R.string.updater_version_line,
-                    info.version, info.codename));
-        } else if (!info.version.isEmpty()) {
-            romVersion.setText(getString(R.string.updater_version_simple, info.version));
-        } else if (info.android != null && !info.android.isEmpty()) {
-            romVersion.setText(getString(R.string.header_android_version, info.android));
-        } else {
-            romVersion.setText("");
-        }
-
-        if (info.android != null && !info.android.isEmpty()) {
-            addChip(chips, getString(R.string.updater_chip_android, info.androidShort()));
-        }
-        if (info.flavor != null && !info.flavor.isEmpty()) {
-            addChip(chips, info.flavor);
-        }
-        String typeDisplay = info.typeDisplay();
-        if (!typeDisplay.isEmpty()) {
-            addChip(chips, typeDisplay);
-        }
-
-        String buildDate = info.buildDateDisplay(
-                getResources().getConfiguration().getLocales().get(0));
-        if (!buildDate.isEmpty()) {
-            addRow(rows, R.string.updater_label_build_date, buildDate);
-        }
-        if (info.device != null && !info.device.isEmpty()) {
-            addRow(rows, R.string.updater_label_device, info.device);
-        }
-        if (info.android != null && !info.android.isEmpty()) {
-            addRow(rows, R.string.updater_label_android, info.android);
-        }
-        if (info.flavor != null && !info.flavor.isEmpty()) {
-            addRow(rows, R.string.updater_label_flavor, info.flavor);
-        }
-        addRow(rows, R.string.updater_label_channel,
-                info.hasOtaInfo() ? typeDisplay
-                        : getString(R.string.updater_channel_unofficial));
-
-        View copyButton = findViewById(R.id.build_id_copy);
-        if (copyButton != null) {
-            copyButton.setOnClickListener(v -> {
-                ClipboardManager clipboard = (ClipboardManager) getSystemService(
-                        Context.CLIPBOARD_SERVICE);
-                clipboard.setPrimaryClip(ClipData.newPlainText(
-                        getString(R.string.updater_label_build_id), buildId));
-                showSnackbar(R.string.updater_build_id_copied, Snackbar.LENGTH_SHORT);
-            });
-        }
-    }
-
-    private void addChip(ChipGroup group, String text) {
-        Chip chip = (Chip) getLayoutInflater().inflate(R.layout.item_updater_chip, group, false);
-        chip.setText(text);
-        group.addView(chip);
-    }
-
-    private void addRow(LinearLayout container, int labelRes, String value) {
-        View row = getLayoutInflater().inflate(R.layout.item_updater_detail_row, container, false);
-        ((TextView) row.findViewById(R.id.detail_label)).setText(labelRes);
-        ((TextView) row.findViewById(R.id.detail_value)).setText(value);
-        container.addView(row);
-    }
-
     private void setUpdatesListVisibility(boolean empty) {
-        View recyclerView = findViewById(R.id.recycler_view);
-        if (recyclerView != null) {
-            recyclerView.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (!mIsTV) {
+            mScreen.refresh();
+            return;
         }
-        if (mIsTV) {
-            View emptyView = findViewById(R.id.no_new_updates_view);
-            if (emptyView != null) {
-                emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
-            }
-        } else {
-            renderStatusCard();
-        }
+        findViewById(R.id.recycler_view).setVisibility(empty ? View.GONE : View.VISIBLE);
+        findViewById(R.id.no_new_updates_view).setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
-    private void renderStatusCard() {
-        if (mIsTV) {
-            return;
-        }
-        FrameLayout badge = findViewById(R.id.status_badge);
-        ImageView icon = findViewById(R.id.status_icon);
-        TextView title = findViewById(R.id.status_title);
-        TextView message = findViewById(R.id.status_message);
-        if (badge == null || icon == null || title == null || message == null) {
-            return;
-        }
-
-        boolean hasUpdates = mAdapter != null && mAdapter.getItemCount() > 0;
-        if (hasUpdates) {
-            badge.setBackgroundResource(R.drawable.bg_updater_badge);
-            icon.setImageResource(R.drawable.ic_updater_install_primary);
-            title.setText(R.string.updater_update_available);
-
-            UpdateInfo newest = null;
-            if (mUpdaterService != null) {
-                for (UpdateInfo update : mUpdaterService.getUpdaterController().getUpdates()) {
-                    if (newest == null || update.getTimestamp() > newest.getTimestamp()) {
-                        newest = update;
-                    }
-                }
-            }
-            if (newest != null) {
-                message.setText(getString(R.string.updater_update_available_info,
-                        newest.getVersion(),
-                        Formatter.formatShortFileSize(this, newest.getFileSize())));
-                message.setVisibility(View.VISIBLE);
-            } else {
-                message.setVisibility(View.GONE);
-            }
-        } else {
-            badge.setBackgroundResource(R.drawable.bg_updater_badge_done);
-            icon.setImageResource(R.drawable.ic_updater_check);
-            title.setText(R.string.updater_up_to_date);
-            message.setText(R.string.updater_no_updates);
-            message.setVisibility(View.VISIBLE);
-        }
-    }
-
-    private void updateStatusProgress(UpdateInfo update) {
-        if (mIsTV) {
-            return;
-        }
-        View progressBlock = findViewById(R.id.progress_block);
-        LinearProgressIndicator progress = findViewById(R.id.download_progress);
-        TextView label = findViewById(R.id.progress_label);
-        if (progressBlock == null || progress == null || label == null) {
-            return;
-        }
-        UpdateStatus status = update.getStatus();
-        if (status == UpdateStatus.DOWNLOADING || status == UpdateStatus.PAUSED) {
-            progressBlock.setVisibility(View.VISIBLE);
-            int percent = update.getProgress();
-            progress.setProgressCompat(percent, true);
-            label.setText(getString(status == UpdateStatus.DOWNLOADING
-                    ? R.string.updater_downloading_percent
-                    : R.string.updater_paused_percent, percent));
-        } else {
-            progressBlock.setVisibility(View.GONE);
+    private void showProgress(UpdateInfo update) {
+        if (!mIsTV) {
+            mScreen.onProgress(update);
         }
     }
 
     private void handleDownloadStatusChange(String downloadId) {
+        if (!mIsTV) {
+            mScreen.refresh();
+            return;
+        }
         if (Update.LOCAL_ID.equals(downloadId)) {
             return;
         }
@@ -727,15 +585,12 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
         switch (update.getStatus()) {
             case PAUSED_ERROR:
                 showSnackbar(R.string.snack_download_failed, Snackbar.LENGTH_LONG);
-                hideProgressBars();
                 break;
             case VERIFICATION_FAILED:
                 showSnackbar(R.string.snack_download_verification_failed, Snackbar.LENGTH_LONG);
-                hideProgressBars();
                 break;
             case VERIFIED:
                 showSnackbar(R.string.snack_download_verified, Snackbar.LENGTH_LONG);
-                hideProgressBars();
                 break;
             default:
                 break;
@@ -764,8 +619,12 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
 
     @Override
     public void showSnackbar(int stringId, int duration) {
+        if (!mIsTV) {
+            mScreen.toast(stringId);
+            return;
+        }
         Snackbar snackbar = Snackbar.make(findViewById(R.id.main_container), stringId, duration);
-        snackbar.setAnchorView(mIsTV ? R.id.refresh : R.id.action_bar);
+        snackbar.setAnchorView(R.id.refresh);
         View snackbarView = snackbar.getView();
         snackbarView.setElevation(6f);
         snackbarView.setBackground(getDrawable(R.drawable.snackbar_background));
@@ -781,70 +640,24 @@ public class UpdatesActivity extends UpdatesListActivity implements UpdateImport
 
     private void refreshAnimationStart() {
         if (!mIsTV) {
-            View spinner = findViewById(R.id.status_spinner);
-            View statusIcon = findViewById(R.id.status_icon);
-            FrameLayout statusBadge = findViewById(R.id.status_badge);
-            TextView statusTitle = findViewById(R.id.status_title);
-            MaterialButton btnCheck = findViewById(R.id.btn_check);
-            MaterialButton btnLocalInstall = findViewById(R.id.btn_local_install);
-            if (spinner != null) {
-                spinner.setVisibility(View.VISIBLE);
-            }
-            if (statusIcon != null) {
-                statusIcon.setVisibility(View.INVISIBLE);
-            }
-            if (statusBadge != null) {
-                statusBadge.setBackgroundResource(R.drawable.bg_updater_badge_checking);
-            }
-            if (statusTitle != null) {
-                statusTitle.setText(R.string.updater_checking);
-            }
-            if (btnCheck != null) {
-                btnCheck.setEnabled(false);
-            }
-            if (btnLocalInstall != null) {
-                btnLocalInstall.setEnabled(false);
-            }
-        } else {
-            findViewById(R.id.recycler_view).setVisibility(View.GONE);
-            findViewById(R.id.no_new_updates_view).setVisibility(View.GONE);
-            findViewById(R.id.refresh_progress).setVisibility(View.VISIBLE);
+            mScreen.setChecking(true);
+            return;
         }
+        findViewById(R.id.recycler_view).setVisibility(View.GONE);
+        findViewById(R.id.no_new_updates_view).setVisibility(View.GONE);
+        findViewById(R.id.refresh_progress).setVisibility(View.VISIBLE);
     }
 
     private void refreshAnimationStop() {
         if (!mIsTV) {
-            View spinner = findViewById(R.id.status_spinner);
-            View statusIcon = findViewById(R.id.status_icon);
-            MaterialButton btnCheck = findViewById(R.id.btn_check);
-            MaterialButton btnLocalInstall = findViewById(R.id.btn_local_install);
-            if (spinner != null) {
-                spinner.setVisibility(View.GONE);
-            }
-            if (statusIcon != null) {
-                statusIcon.setVisibility(View.VISIBLE);
-            }
-            if (btnCheck != null) {
-                btnCheck.setEnabled(true);
-            }
-            if (btnLocalInstall != null) {
-                btnLocalInstall.setEnabled(true);
-            }
-            renderStatusCard();
-        } else {
-            findViewById(R.id.refresh_progress).setVisibility(View.GONE);
-            if (mAdapter.getItemCount() > 0) {
-                findViewById(R.id.recycler_view).setVisibility(View.VISIBLE);
-            } else {
-                findViewById(R.id.no_new_updates_view).setVisibility(View.VISIBLE);
-            }
+            mScreen.setChecking(false);
+            return;
         }
-    }
-
-    private void hideProgressBars() {
-        View progressBlock = findViewById(R.id.progress_block);
-        if (progressBlock != null) {
-            progressBlock.setVisibility(View.GONE);
+        findViewById(R.id.refresh_progress).setVisibility(View.GONE);
+        if (mAdapter.getItemCount() > 0) {
+            findViewById(R.id.recycler_view).setVisibility(View.VISIBLE);
+        } else {
+            findViewById(R.id.no_new_updates_view).setVisibility(View.VISIBLE);
         }
     }
 

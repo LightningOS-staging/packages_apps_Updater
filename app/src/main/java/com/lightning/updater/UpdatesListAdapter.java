@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
  */
 package com.lightning.updater;
 
@@ -448,7 +451,7 @@ public class UpdatesListAdapter extends RecyclerView.Adapter<UpdatesListAdapter.
         });
     }
 
-    private boolean isBusy() {
+    boolean isBusy() {
         return mUpdaterController.hasActiveDownloads() || mUpdaterController.isVerifyingUpdate()
                 || mUpdaterController.isInstallingUpdate();
     }
@@ -606,7 +609,7 @@ public class UpdatesListAdapter extends RecyclerView.Adapter<UpdatesListAdapter.
         }
     }
 
-    private boolean isBatteryLevelOk() {
+    boolean isBatteryLevelOk() {
         Intent intent = mActivity.registerReceiver(null,
                 new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (!intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)) {
@@ -621,7 +624,7 @@ public class UpdatesListAdapter extends RecyclerView.Adapter<UpdatesListAdapter.
         return percent >= required;
     }
 
-    private static boolean isScratchMounted() {
+    static boolean isScratchMounted() {
         try (Stream<String> lines = Files.lines(Path.of("/proc/mounts"))) {
             return lines.anyMatch(x -> x.split(" ")[1].equals("/mnt/scratch"));
         } catch (IOException e) {

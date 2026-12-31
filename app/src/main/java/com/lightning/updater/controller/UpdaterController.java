@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
  */
 package com.lightning.updater.controller;
 
@@ -332,6 +335,11 @@ public class UpdaterController {
 
     public boolean addUpdate(final UpdateInfo updateInfo, boolean availableOnline) {
         Log.d(TAG, "Adding download: " + updateInfo.getDownloadId());
+        if (Update.LOCAL_ID.equals(updateInfo.getDownloadId())) {
+            mDownloads.remove(Update.LOCAL_ID);
+            mUpdatesDbHelper.addUpdateWithOnConflict(new Update(updateInfo),
+                    SQLiteDatabase.CONFLICT_REPLACE);
+        }
         if (mDownloads.containsKey(updateInfo.getDownloadId())) {
             Log.d(TAG, "Download (" + updateInfo.getDownloadId() + ") already added");
             DownloadEntry entry = mDownloads.get(updateInfo.getDownloadId());

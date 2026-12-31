@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 LightningOS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="up_back">Back</string>
+    <string name="up_current">Up to date</string>
+    <string name="up_checked_today">Checked today at <xliff:g id="time" example="09:12">%1$s</xliff:g></string>
+    <string name="up_checked_on">Checked on <xliff:g id="date" example="31 Dec">%1$s</xliff:g> at <xliff:g id="time" example="09:12">%2$s</xliff:g></string>
+    <string name="up_unchecked">Not checked yet</string>
+    <string name="up_unchecked_summary">Check for updates to look for a new build</string>
+    <string name="up_waiting">Update waiting</string>
+    <string name="up_waiting_download"><xliff:g id="build" example="LightningOS 1.1">%1$s</xliff:g> is ready to download</string>
+    <string name="up_waiting_install"><xliff:g id="build" example="LightningOS 1.1">%1$s</xliff:g> is ready to install</string>
+    <string name="up_waiting_restart"><xliff:g id="build" example="LightningOS 1.1">%1$s</xliff:g> starts after a restart</string>
+    <string name="up_checking">Checking</string>
+    <string name="up_checking_summary">Looking for a new build</string>
+    <string name="up_found">New update</string>
+    <string name="up_found_summary"><xliff:g id="build" example="LightningOS 1.1">%1$s</xliff:g> · <xliff:g id="date" example="31 Dec">%2$s</xliff:g> · <xliff:g id="size" example="2.0 GB">%3$s</xliff:g></string>
+    <string name="up_downloaded">Ready to install</string>
+    <string name="up_downloading">Downloading</string>
+    <string name="up_downloading_summary">You can keep using your phone</string>
+    <string name="up_verifying">Verifying</string>
+    <string name="up_verifying_summary">Making sure the build is complete and signed</string>
+    <string name="up_installing">Installing</string>
+    <string name="up_installing_summary">Writing to the spare slot</string>
+    <string name="up_installing_summary_recovery">The phone restarts into recovery next</string>
+    <string name="up_ready">Restart to finish</string>
+    <string name="up_ready_summary">Takes about as long as a normal restart</string>
+    <string name="up_paused">Paused</string>
+    <string name="up_on_hold">On hold</string>
+    <string name="up_paused_summary">Continue whenever you like</string>
+    <string name="up_failed_download">Download stopped</string>
+    <string name="up_failed_download_summary">The connection dropped at <xliff:g id="progress" example="41%">%1$s</xliff:g>. Nothing is lost.</string>
+    <string name="up_failed_verify">Download damaged</string>
+    <string name="up_failed_verify_summary">The file did not pass its check, so it was deleted.</string>
+    <string name="up_failed_install">Install stopped</string>
+    <string name="up_failed_install_summary">The build could not be installed. Your current system stays as it is.</string>
+
+    <string name="up_step_download">Download</string>
+    <string name="up_step_verify">Verify</string>
+    <string name="up_step_install">Install</string>
+    <string name="up_step_restart">Restart</string>
+    <string name="up_step_done">Done</string>
+    <string name="up_step_current">In progress</string>
+    <string name="up_size_progress"><xliff:g id="downloaded" example="780 MB">%1$s</xliff:g> of <xliff:g id="total" example="2.0 GB">%2$s</xliff:g></string>
+    <string name="up_speed"><xliff:g id="size" example="11.4 MB">%1$s</xliff:g>/s</string>
+    <string name="up_speed_left"><xliff:g id="speed" example="11.4 MB/s">%1$s</xliff:g> · <xliff:g id="time" example="2 minutes left">%2$s</xliff:g></string>
+    <string name="up_pair"><xliff:g id="first" example="LightningOS 1.1">%1$s</xliff:g> · <xliff:g id="second" example="31 Dec">%2$s</xliff:g></string>
+    <string name="up_install_copying">Copying system files</string>
+    <string name="up_install_finalizing">Getting ready for first start</string>
+    <string name="up_install_preparing">Preparing the file</string>
+
+    <string name="up_build_date">Build date</string>
+    <string name="up_android_version">Android version</string>
+    <string name="up_security_patch">Security patch</string>
+    <string name="up_this_build">This build</string>
+    <string name="up_unofficial">Unofficial</string>
+    <string name="up_changelog">Changelog</string>
+    <string name="up_changelog_summary">What changed in this build</string>
+    <string name="up_whats_new">What\'s new</string>
+    <string name="up_full_changelog">Full changelog</string>
+    <string name="up_full_changelog_summary">Everything in this build</string>
+    <string name="up_changelog_loading">Loading the changelog\u2026</string>
+    <string name="up_changelog_missing">No changelog has been published for this device yet.</string>
+    <string name="up_changelog_failed">The changelog could not be loaded. Check your connection.</string>
+    <string name="up_more">More</string>
+    <string name="up_preferences">Preferences</string>
+    <string name="up_checks_daily">Checks daily</string>
+    <string name="up_checks_weekly">Checks weekly</string>
+    <string name="up_checks_monthly">Checks monthly</string>
+    <string name="up_checks_never">Automatic checks are off</string>
+    <string name="up_downloads">Downloads</string>
+    <plurals name="up_saved_builds">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> saved build</item>
+        <item quantity="other"><xliff:g id="count" example="2">%d</xliff:g> saved builds</item>
+    </plurals>
+    <string name="up_support">Support</string>
+    <string name="up_maintainer">Maintainer</string>
+    <string name="up_forum">Forum</string>
+    <string name="up_telegram">Telegram</string>
+    <string name="up_recovery">Recovery</string>
+    <string name="up_donate">Donate</string>
+    <string name="up_no_browser">No app can open this link</string>
+
+    <string name="up_install_file">Install file</string>
+    <string name="up_check">Check for updates</string>
+    <string name="up_stop">Stop</string>
+    <string name="up_not_now">Not now</string>
+    <string name="up_later">Later</string>
+    <string name="up_restart_now">Restart now</string>
+    <string name="up_discard">Discard</string>
+    <string name="up_try_again">Try again</string>
+
+    <string name="up_preferences_page_summary">How updates are found and installed</string>
+    <string name="up_check_for_updates">Check for updates</string>
+    <string name="up_daily">Daily</string>
+    <string name="up_weekly">Weekly</string>
+    <string name="up_monthly">Monthly</string>
+    <string name="up_never">Never</string>
+    <string name="up_metered">Warn on mobile data</string>
+    <string name="up_metered_summary">Ask before using your data plan</string>
+    <string name="up_perf">Install faster</string>
+    <string name="up_perf_summary">Uses more battery and may slow the phone</string>
+    <string name="up_update_recovery">Update recovery</string>
+    <string name="up_update_recovery_summary">Replace recovery with each build</string>
+    <string name="up_auto_delete">Delete after installing</string>
+    <string name="up_auto_delete_summary">Frees storage after each update</string>
+
+    <string name="up_downloads_page_summary">Builds saved on this phone</string>
+    <string name="up_saved">Saved</string>
+    <string name="up_available">Available</string>
+    <string name="up_add">Add</string>
+    <string name="up_no_saved_builds">No saved builds</string>
+    <string name="up_no_saved_summary">Builds you download or import appear here.</string>
+    <string name="up_imported_build">Imported build</string>
+    <string name="up_from_storage">From storage</string>
+    <string name="up_unfinished">Download not finished</string>
+    <string name="up_install_from_file">Install from a file</string>
+    <string name="up_install_from_file_summary">Pick an update zip from storage</string>
+    <string name="up_export">Export</string>
+    <string name="up_export_summary">Save a copy to your storage</string>
+    <string name="up_copy_link">Copy link</string>
+    <string name="up_copy_link_summary">The download address of this build</string>
+    <string name="up_delete_summary">Remove this build from the phone</string>
+
+    <string name="up_close">Close</string>
+    <string name="up_install_title">Install this build?</string>
+    <string name="up_install_body">It installs in the background while you use the phone.</string>
+    <string name="up_install_body_recovery">Save your work first. The phone restarts into recovery to install it, which needs a compatible recovery.</string>
+    <string name="up_download_title">Download this build?</string>
+    <string name="up_resume_title">Finish this download?</string>
+    <string name="up_resume_body">It continues from where it stopped.</string>
+    <string name="up_blocked_title">This build can\'t be installed</string>
+    <string name="up_busy_title">Another update is running</string>
+    <string name="up_busy_body">Finish or cancel it before you start a new one.</string>
+    <string name="up_unreadable">This build could not be read</string>
+    <string name="up_metered_title">Use mobile data?</string>
+    <string name="up_cancel_title">Cancel this update?</string>
+    <string name="up_cancel_download_body">The part already downloaded is deleted.</string>
+    <string name="up_cancel_install_body">Your current system stays as it is.</string>
+    <string name="up_keep_going">Keep going</string>
+    <string name="up_cancel_update">Cancel update</string>
+    <string name="up_restart_title">Restart now?</string>
+    <string name="up_restart_body">Save your work first. The phone starts into the new build.</string>
+    <string name="up_not_yet">Not yet</string>
+    <string name="up_restart">Restart</string>
+    <string name="up_delete_title">Delete this build?</string>
+    <string name="up_delete_body">The file is removed from this phone.</string>
+    <string name="up_keep">Keep</string>
+    <string name="up_import_title">Adding the build</string>
+    <string name="up_import_body">Keep this screen open while the file is copied.</string>
+    <string name="up_import_failed_title">Could not add the file</string>
+    <string name="up_import_failed_body">Pick an update zip made for this phone and try again.</string>
+    <string name="up_imported">Build imported</string>
+</resources>

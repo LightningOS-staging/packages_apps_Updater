@@ -13,6 +13,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
  */
 package com.lightning.updater;
 
@@ -38,6 +41,7 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.Enumeration;
@@ -90,9 +94,8 @@ public class UpdateImporter {
         callbacks.onImportStarted();
 
         workingThread = new Thread(() -> {
-            File importedFile = null;
             try {
-                importedFile = importFile(uri);
+                final File importedFile = importFile(uri);
 
                 final Update update = buildLocalUpdate(importedFile);
                 addUpdate(update);
@@ -100,9 +103,8 @@ public class UpdateImporter {
             } catch (Exception e) {
                 Log.e(TAG, "Failed to import update package", e);
                 // Do not store invalid update
-                if (importedFile != null) {
-                    importedFile.delete();
-                }
+                new File(Utils.getDownloadPath(activity), FILE_NAME).delete();
+                UpdaterController.getInstance(activity).deleteUpdate(Update.LOCAL_ID);
 
                 activity.runOnUiThread(() -> callbacks.onImportCompleted(null));
             }
@@ -132,6 +134,12 @@ public class UpdateImporter {
         int read;
         final byte[] buffer = new byte[4096];
         while ((read = iStream.read(buffer)) > 0) {
+            if (Thread.interrupted()) {
+                oStream.close();
+                iStream.close();
+                parcelDescriptor.close();
+                throw new InterruptedIOException();
+            }
             oStream.write(buffer, 0, read);
         }
         oStream.flush();
@@ -186,7 +194,7 @@ public class UpdateImporter {
         }
 
         Log.e(TAG, "Couldn't find timestamp in zip file, falling back to $now");
-        return System.currentTimeMillis();
+        return System.currentTimeMillis() / 1000;
     }
 
     private String readZippedFile(File file, String path) throws IOException {
