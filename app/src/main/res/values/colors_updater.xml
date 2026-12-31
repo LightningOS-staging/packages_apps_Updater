@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 LightningOS
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <color name="up_bg">#F2F3FA</color>
+    <color name="up_surface">#FFFFFF</color>
+    <color name="up_high">#E1E4EC</color>
+    <color name="up_on">#191C22</color>
+    <color name="up_on_variant">#44474F</color>
+    <color name="up_outline">#74777F</color>
+    <color name="up_glass">#99FFFFFF</color>
+    <color name="up_green_container">#C3F0BE</color>
+    <color name="up_green_on_container">#002106</color>
+    <color name="up_green_accent">#2D7A33</color>
+    <color name="up_green_on_accent">#FFFFFF</color>
+    <color name="up_blue_container">#D9E2FF</color>
+    <color name="up_blue_on_container">#00174B</color>
+    <color name="up_blue_accent">#2E5BEA</color>
+    <color name="up_blue_on_accent">#FFFFFF</color>
+    <color name="up_violet_container">#EBDDFF</color>
+    <color name="up_violet_on_container">#22005D</color>
+    <color name="up_violet_accent">#6A4FBE</color>
+    <color name="up_violet_on_accent">#FFFFFF</color>
+    <color name="up_lime_container">#DCF59A</color>
+    <color name="up_lime_on_container">#1A2100</color>
+    <color name="up_lime_accent">#4D6400</color>
+    <color name="up_lime_on_accent">#FFFFFF</color>
+    <color name="up_coral_container">#FFDAD3</color>
+    <color name="up_coral_on_container">#3A0B00</color>
+    <color name="up_coral_accent">#AE4429</color>
+    <color name="up_coral_on_accent">#FFFFFF</color>
+    <color name="up_slate_container">#D9E3EE</color>
+    <color name="up_slate_on_container">#121C26</color>
+    <color name="up_slate_accent">#4E6072</color>
+    <color name="up_slate_on_accent">#FFFFFF</color>
+    <color name="up_amber_container">#FFE086</color>
+    <color name="up_amber_on_container">#231A00</color>
+    <color name="up_amber_accent">#795900</color>
+    <color name="up_amber_on_accent">#FFFFFF</color>
+    <color name="up_teal_container">#BFEDEB</color>
+    <color name="up_teal_on_container">#00201F</color>
+    <color name="up_teal_accent">#0E6B69</color>
+    <color name="up_teal_on_accent">#FFFFFF</color>
+</resources>
